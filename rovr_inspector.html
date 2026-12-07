@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROVR · Inspector de tracklists</title>
+<style>
+:root{color-scheme:dark;--bg:#101216;--panel:#191d24;--line:#303744;--text:#f1f3f5;--muted:#aab2bf;--accent:#b9d7ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}h1{font-size:1.45rem;margin:0 0 6px}p{color:var(--muted);margin:8px 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:16px 0}
+label{display:block;font-weight:650;margin-bottom:8px}input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#0d1015;color:var(--text);font:inherit}
+button{border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:650;background:var(--accent);color:#101820;margin-top:12px;cursor:pointer}
+button.secondary{background:#303946;color:var(--text);margin-left:8px}
+button:disabled{opacity:.55}#status{font-weight:650;margin:12px 0 4px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c0f13;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:55vh;overflow:auto;font-size:13px;color:#d8e0ea}
+.small{font-size:13px}.warn{border-left:3px solid #d9ad63;padding-left:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>ROVR · Inspector de tracklists</h1>
+<p>Prueba técnica para consultar el texto público de un programa. No reproduce ni descarga audio.</p>
+<div class="card">
+<label for="url">Enlace del programa ROVR</label>
+<input id="url" type="url" value="https://www.rovr.live/show/o575qeikfjb081bm1q4dy2or" spellcheck="false">
+<button id="go">Consultar página</button>
+<button id="copy" class="secondary" disabled>Copiar resultado</button>
+<div id="status" role="status">Listo para probar.</div>
+<p class="small">La consulta se realiza mediante un servicio externo de lectura de páginas (Jina Reader). Se envía el enlace público que pegues; no se envían credenciales.</p>
+</div>
+<div class="card">
+<strong>Resultado de la consulta</strong>
+<pre id="out">Todavía no se realizó ninguna consulta.</pre>
+</div>
+<p class="small warn">Si aparece un error de acceso, bloqueo o CORS, no significa que el tracklist no exista: solo que esta vía de consulta no está disponible. En ese caso probaremos otro método. Esta versión es de diagnóstico y todavía no crea playlists.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let result='';
+function validRovr(u){try{const x=new URL(u);return x.protocol==='https:'&&x.hostname==='www.rovr.live'&&(/^\/(show|s)\//.test(x.pathname));}catch{return false}}
+$('go').addEventListener('click',async()=>{
+ const target=$('url').value.trim();
+ if(!validRovr(target)){ $('status').textContent='Pegá un enlace público válido de www.rovr.live.';return; }
+ $('go').disabled=true;$('copy').disabled=true;$('status').textContent='Consultando…';$('out').textContent='Esperando respuesta…';result='';
+ try{
+  const endpoint='https://r.jina.ai/'+target;
+  const response=await fetch(endpoint,{headers:{'Accept':'text/plain'}});
+  const body=await response.text();
+  if(!response.ok)throw new Error('El servicio respondió HTTP '+response.status+'\n'+body.slice(0,1200));
+  result=body;
+  $('out').textContent=body||'(La respuesta llegó vacía.)';
+  $('status').textContent='Consulta recibida · '+body.length+' caracteres.';
+  $('copy').disabled=!body;
+ }catch(e){
+  const msg='No se pudo consultar automáticamente.\n\nDetalle: '+(e&&e.message?e.message:String(e))+'\n\nEsto puede deberse a CORS, restricciones del servicio o bloqueo de ROVR. No se reprodujo ni descargó audio.';
+  $('out').textContent=msg;$('status').textContent='La consulta no pudo completarse.';
+ }finally{$('go').disabled=false;}
+});
+$('copy').addEventListener('click',async()=>{
+ if(!result)return;
+ try{await navigator.clipboard.writeText(result);$('status').textContent='Resultado copiado.';}
+ catch{$('status').textContent='El navegador no permitió copiar automáticamente. Mantené presionado el texto para seleccionarlo.';}
+});
+</script>
+</body>
+</html>
