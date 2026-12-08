@@ -14,26 +14,26 @@
 <p class="small warn">Versión de diagnóstico. Revisá la lista antes de usarla. Todavía no crea playlists de Spotify.</p></main>
 <script>
 const $=id=>document.getElementById(id);let rawText='',parsedTracks=[];
-function validRovr(u){try{const x=new URL(u);return x.protocol==='https:'&&x.hostname==='www.rovr.live'&&(/^\\/(show|s)\\//.test(x.pathname));}catch{return false}}
-function clean(s){return(s||'').replace(/\\*\\*/g,'').replace(/^\\s*#+\\s*/,'').replace(/\\s+/g,' ').trim()}
-function isNoise(s){return !s||/^(STREAMED ON|TRACKLIST|MENU|RADIO|MOODS|SCHEDULE|CURATORS|ARCHIVE|SHOP|COMMUNITY RADIO|Message|Title|Artist|Label|Audio player controls|Story of a Love Song)/i.test(s)||/^(https?:\\/\\/|\\[)/i.test(s)}
-function parseTracks(md){const lines=md.split(/\\r?\\n/).map(clean),found=[];
-for(let i=0;i<lines.length;i++){if(!/^\\d{1,3}$/.test(lines[i]))continue;const number=parseInt(lines[i],10);if(number<1||number>300)continue;
-let title=lines[i+1]||'',artistLine=lines[i+2]||'';if(!title||isNoise(title)||!/^by\\s+/i.test(artistLine))continue;
-title=clean(title);const artist=clean(artistLine.replace(/^by\\s+/i,''));if(!title||!artist)continue;
-let label='';const maybe=lines[i+3]||'';if(maybe&&!/^\\d{1,3}$/.test(maybe)&&!/^by\\s+/i.test(maybe)&&!isNoise(maybe)&&!/^#{1,6}\\s/.test(maybe))label=maybe;
+function validRovr(u){try{const x=new URL(u);return x.protocol==='https:'&&x.hostname==='www.rovr.live'&&(/^\/(show|s)\//.test(x.pathname));}catch{return false}}
+function clean(s){return(s||'').replace(/\*\*/g,'').replace(/^\s*#+\s*/,'').replace(/\s+/g,' ').trim()}
+function isNoise(s){return !s||/^(STREAMED ON|TRACKLIST|MENU|RADIO|MOODS|SCHEDULE|CURATORS|ARCHIVE|SHOP|COMMUNITY RADIO|Message|Title|Artist|Label|Audio player controls|Story of a Love Song)/i.test(s)||/^(https?:\/\/|\[)/i.test(s)}
+function parseTracks(md){const lines=md.split(/\r?\n/).map(clean),found=[];
+for(let i=0;i<lines.length;i++){if(!/^\d{1,3}$/.test(lines[i]))continue;const number=parseInt(lines[i],10);if(number<1||number>300)continue;
+let title=lines[i+1]||'',artistLine=lines[i+2]||'';if(!title||isNoise(title)||!/^by\s+/i.test(artistLine))continue;
+title=clean(title);const artist=clean(artistLine.replace(/^by\s+/i,''));if(!title||!artist)continue;
+let label='';const maybe=lines[i+3]||'';if(maybe&&!/^\d{1,3}$/.test(maybe)&&!/^by\s+/i.test(maybe)&&!isNoise(maybe)&&!/^#{1,6}\s/.test(maybe))label=maybe;
 found.push({number,title,artist,label});}
 const unique=[],seen=new Set();for(const t of found){const key=[t.number,t.title.toLocaleLowerCase(),t.artist.toLocaleLowerCase()].join('|');if(!seen.has(key)){seen.add(key);unique.push(t)}}return{found,unique}}
-function extractTitle(md){const m=md.match(/Title:\\s*([^\\r\\n]+)/i);return m?clean(m[1]):'Tracklist ROVR'}
+function extractTitle(md){const m=md.match(/Title:\s*([^\r\n]+)/i);return m?clean(m[1]):'Tracklist ROVR'}
 function render(data,title){parsedTracks=data.unique;$('showTitle').textContent=title;$('count').textContent=data.unique.length;$('found').textContent=data.found.length;$('removed').textContent=data.found.length-data.unique.length;$('tracks').innerHTML='';
 data.unique.forEach(t=>{const tr=document.createElement('tr');[[String(t.number).padStart(2,'0'),'num'],[t.title,''],[t.artist,''],[t.label,'label']].forEach(([v,c])=>{const td=document.createElement('td');td.textContent=v;if(c)td.className=c;tr.appendChild(td)});$('tracks').appendChild(tr)});
 $('summary').classList.remove('hidden');$('notes').textContent=data.unique.length?'Revisá especialmente los títulos o artistas con formatos poco habituales.':'No se reconocieron canciones automáticamente. Copiá el texto original para analizarlo.';$('copyList').disabled=!data.unique.length;$('copyRaw').disabled=!rawText;$('toggleRaw').disabled=!rawText}
 $('go').addEventListener('click',async()=>{const target=$('url').value.trim();if(!validRovr(target)){$('status').textContent='Pegá un enlace válido de www.rovr.live/show/ o /s/.';return}
 $('go').disabled=true;$('copyList').disabled=true;$('copyRaw').disabled=true;$('status').textContent='Consultando ROVR…';$('summary').classList.add('hidden');$('raw').textContent='Esperando respuesta…';$('raw').classList.add('hidden');rawText='';parsedTracks=[];
 try{const response=await fetch('https://r.jina.ai/'+target,{headers:{'Accept':'text/plain'}});const body=await response.text();if(!response.ok)throw new Error('HTTP '+response.status+': '+body.slice(0,500));rawText=body;$('raw').textContent=body;const data=parseTracks(body);render(data,extractTitle(body));$('status').textContent=data.unique.length?'Extracción completada: '+data.unique.length+' canciones únicas.':'La página llegó, pero no se reconocieron canciones automáticamente.';$('status').className=data.unique.length?'ok':''}
-catch(e){$('raw').textContent='No se pudo completar la consulta.\\n\\nDetalle: '+(e&&e.message?e.message:String(e))+'\\n\\nNo se reprodujo ni descargó audio.';$('status').textContent='La consulta no pudo completarse.';$('raw').classList.remove('hidden')}
+catch(e){$('raw').textContent='No se pudo completar la consulta.\n\nDetalle: '+(e&&e.message?e.message:String(e))+'\n\nNo se reprodujo ni descargó audio.';$('status').textContent='La consulta no pudo completarse.';$('raw').classList.remove('hidden')}
 finally{$('go').disabled=false}});
-$('copyList').addEventListener('click',async()=>{const txt=parsedTracks.map(t=>String(t.number).padStart(2,'0')+'. '+t.artist+' — '+t.title).join('\\n');try{await navigator.clipboard.writeText(txt);$('status').textContent='Lista de canciones copiada.'}catch{$('status').textContent='No se pudo copiar automáticamente.'}});
+$('copyList').addEventListener('click',async()=>{const txt=parsedTracks.map(t=>String(t.number).padStart(2,'0')+'. '+t.artist+' — '+t.title).join('\n');try{await navigator.clipboard.writeText(txt);$('status').textContent='Lista de canciones copiada.'}catch{$('status').textContent='No se pudo copiar automáticamente.'}});
 $('copyRaw').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(rawText);$('status').textContent='Texto original copiado.'}catch{$('status').textContent='No se pudo copiar automáticamente.'}});
 $('toggleRaw').addEventListener('click',()=>$('raw').classList.toggle('hidden'));
 </script></body></html>
