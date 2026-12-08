@@ -1,39 +1,141 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROVR · Inspector</title>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROVR · Inspector de tracklists</title>
 <style>
-:root{color-scheme:dark;--bg:#101216;--panel:#191d24;--line:#303744;--text:#f1f3f5;--muted:#aab2bf;--accent:#b9d7ff;--ok:#9ad6ae;--warn:#e7c27d}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}main{max-width:850px;margin:auto;padding:22px 15px 45px}h1{font-size:1.45rem;margin:0 0 6px}h2{font-size:1.08rem;margin:0 0 12px}p{color:var(--muted);margin:8px 0 16px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:16px 0}label{display:block;font-weight:650;margin-bottom:8px}input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#0d1015;color:var(--text);font:inherit}button{border:0;border-radius:10px;padding:12px 15px;font:inherit;font-weight:650;background:var(--accent);color:#101820;margin:10px 7px 0 0;cursor:pointer}button.secondary{background:#303946;color:var(--text)}button:disabled{opacity:.5}#status{font-weight:650;margin:14px 0 4px}.small{font-size:13px;color:var(--muted)}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.stat{background:#0d1015;border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:100px}.stat strong{display:block;font-size:1.5rem}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}td.num{width:42px;color:var(--muted);font-variant-numeric:tabular-nums}td.label{color:var(--muted);font-weight:400}.tablewrap{overflow-x:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c0f13;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:45vh;overflow:auto;font-size:12px;color:#d8e0ea}.hidden{display:none}.ok{color:var(--ok)}.warn{border-left:3px solid var(--warn);padding-left:12px}@media(max-width:520px){main{padding:18px 12px 36px}th,td{padding:8px 5px}table{font-size:13px}}
-</style></head><body><main>
-<h1>ROVR · Inspector de tracklists</h1><p>Extrae títulos y artistas de páginas públicas de ROVR. No reproduce ni descarga audio.</p>
-<section class="card"><label for="url">Enlace del programa ROVR</label><input id="url" type="url" value="https://www.rovr.live/show/o575qeikfjb081bm1q4dy2or" spellcheck="false">
-<button id="go">Consultar y extraer canciones</button><button id="copyList" class="secondary" disabled>Copiar lista</button><button id="copyRaw" class="secondary" disabled>Copiar texto original</button><div id="status" role="status">Listo para probar.</div>
-<p class="small">La consulta utiliza Jina Reader como servicio externo de lectura. Solo se envía el enlace público; no se envían credenciales ni se solicitan archivos de audio.</p></section>
-<section id="summary" class="card hidden"><h2 id="showTitle">Resultado</h2><div class="stats"><div class="stat"><strong id="count">0</strong><span class="small">canciones únicas</span></div><div class="stat"><strong id="found">0</strong><span class="small">entradas detectadas</span></div><div class="stat"><strong id="removed">0</strong><span class="small">repeticiones quitadas</span></div></div>
-<div class="tablewrap"><table><thead><tr><th>#</th><th>Título</th><th>Artista</th><th>Sello</th></tr></thead><tbody id="tracks"></tbody></table></div><p id="notes" class="small"></p></section>
-<section class="card"><h2>Texto recibido de ROVR</h2><button id="toggleRaw" class="secondary" disabled>Mostrar / ocultar texto original</button><pre id="raw" class="hidden">Todavía no se realizó ninguna consulta.</pre></section>
-<p class="small warn">Versión de diagnóstico. Revisá la lista antes de usarla. Todavía no crea playlists de Spotify.</p></main>
+:root{color-scheme:dark;--bg:#101216;--panel:#191d24;--line:#303744;--text:#f1f3f5;--muted:#aab2bf;--accent:#b9d7ff;--ok:#9ad6ae}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}main{max-width:850px;margin:auto;padding:22px 15px 45px}h1{font-size:1.45rem;margin:0 0 6px}h2{font-size:1.08rem;margin:0 0 12px}p{color:var(--muted);margin:8px 0 16px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:16px 0}label{display:block;font-weight:650;margin-bottom:8px}input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#0d1015;color:var(--text);font:inherit}button{border:0;border-radius:10px;padding:12px 15px;font:inherit;font-weight:650;background:var(--accent);color:#101820;margin:10px 7px 0 0;cursor:pointer}button.secondary{background:#303946;color:var(--text)}button:disabled{opacity:.5}#status{font-weight:650;margin:14px 0 4px}.small{font-size:13px;color:var(--muted)}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.stat{background:#0d1015;border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:100px}.stat strong{display:block;font-size:1.5rem}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}td.num{width:42px;color:var(--muted);font-variant-numeric:tabular-nums}td.label{color:var(--muted)}.tablewrap{overflow-x:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c0f13;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:45vh;overflow:auto;font-size:12px;color:#d8e0ea}.hidden{display:none}.ok{color:var(--ok)}
+</style>
+</head>
+<body><main>
+<h1>ROVR · Inspector de tracklists</h1>
+<p>Extrae títulos y artistas de páginas públicas de ROVR. No reproduce ni descarga audio.</p>
+<section class="card">
+<label for="url">Enlace del programa ROVR</label>
+<input id="url" type="url" value="https://www.rovr.live/show/o575qeikfjb081bm1q4dy2or" spellcheck="false">
+<button id="go">Consultar y extraer canciones</button>
+<button id="copyList" class="secondary" disabled>Copiar lista</button>
+<button id="copyRaw" class="secondary" disabled>Copiar texto original</button>
+<div id="status" role="status">Listo para probar.</div>
+<p class="small">Consulta el texto público mediante Jina Reader. No envía credenciales ni solicita audio.</p>
+</section>
+<section id="summary" class="card hidden">
+<h2 id="showTitle">Resultado</h2>
+<div class="stats">
+<div class="stat"><strong id="count">0</strong><span class="small">canciones únicas</span></div>
+<div class="stat"><strong id="found">0</strong><span class="small">entradas detectadas</span></div>
+<div class="stat"><strong id="removed">0</strong><span class="small">repeticiones quitadas</span></div>
+</div>
+<div class="tablewrap"><table><thead><tr><th>#</th><th>Título</th><th>Artista</th><th>Sello</th></tr></thead><tbody id="tracks"></tbody></table></div>
+<p id="notes" class="small"></p>
+</section>
+<section class="card"><h2>Texto original recibido</h2><button id="toggleRaw" class="secondary" disabled>Mostrar / ocultar texto original</button><pre id="raw" class="hidden">Todavía no se realizó ninguna consulta.</pre></section>
+<p class="small">Versión de prueba: revisá los datos antes de utilizarlos. Todavía no crea playlists de Spotify.</p>
+</main>
 <script>
-const $=id=>document.getElementById(id);let rawText='',parsedTracks=[];
-function validRovr(u){try{const x=new URL(u);return x.protocol==='https:'&&x.hostname==='www.rovr.live'&&(/^\/(show|s)\//.test(x.pathname));}catch{return false}}
-function clean(s){return(s||'').replace(/\*\*/g,'').replace(/^\s*#+\s*/,'').replace(/\s+/g,' ').trim()}
-function isNoise(s){return !s||/^(STREAMED ON|TRACKLIST|MENU|RADIO|MOODS|SCHEDULE|CURATORS|ARCHIVE|SHOP|COMMUNITY RADIO|Message|Title|Artist|Label|Audio player controls|Story of a Love Song)/i.test(s)||/^(https?:\/\/|\[)/i.test(s)}
-function parseTracks(md){const lines=md.split(/\r?\n/).map(clean),found=[];
-for(let i=0;i<lines.length;i++){if(!/^\d{1,3}$/.test(lines[i]))continue;const number=parseInt(lines[i],10);if(number<1||number>300)continue;
-let title=lines[i+1]||'',artistLine=lines[i+2]||'';if(!title||isNoise(title)||!/^by\s+/i.test(artistLine))continue;
-title=clean(title);const artist=clean(artistLine.replace(/^by\s+/i,''));if(!title||!artist)continue;
-let label='';const maybe=lines[i+3]||'';if(maybe&&!/^\d{1,3}$/.test(maybe)&&!/^by\s+/i.test(maybe)&&!isNoise(maybe)&&!/^#{1,6}\s/.test(maybe))label=maybe;
-found.push({number,title,artist,label});}
-const unique=[],seen=new Set();for(const t of found){const key=[t.number,t.title.toLocaleLowerCase(),t.artist.toLocaleLowerCase()].join('|');if(!seen.has(key)){seen.add(key);unique.push(t)}}return{found,unique}}
-function extractTitle(md){const m=md.match(/Title:\s*([^\r\n]+)/i);return m?clean(m[1]):'Tracklist ROVR'}
-function render(data,title){parsedTracks=data.unique;$('showTitle').textContent=title;$('count').textContent=data.unique.length;$('found').textContent=data.found.length;$('removed').textContent=data.found.length-data.unique.length;$('tracks').innerHTML='';
-data.unique.forEach(t=>{const tr=document.createElement('tr');[[String(t.number).padStart(2,'0'),'num'],[t.title,''],[t.artist,''],[t.label,'label']].forEach(([v,c])=>{const td=document.createElement('td');td.textContent=v;if(c)td.className=c;tr.appendChild(td)});$('tracks').appendChild(tr)});
-$('summary').classList.remove('hidden');$('notes').textContent=data.unique.length?'Revisá especialmente los títulos o artistas con formatos poco habituales.':'No se reconocieron canciones automáticamente. Copiá el texto original para analizarlo.';$('copyList').disabled=!data.unique.length;$('copyRaw').disabled=!rawText;$('toggleRaw').disabled=!rawText}
-$('go').addEventListener('click',async()=>{const target=$('url').value.trim();if(!validRovr(target)){$('status').textContent='Pegá un enlace válido de www.rovr.live/show/ o /s/.';return}
-$('go').disabled=true;$('copyList').disabled=true;$('copyRaw').disabled=true;$('status').textContent='Consultando ROVR…';$('summary').classList.add('hidden');$('raw').textContent='Esperando respuesta…';$('raw').classList.add('hidden');rawText='';parsedTracks=[];
-try{const response=await fetch('https://r.jina.ai/'+target,{headers:{'Accept':'text/plain'}});const body=await response.text();if(!response.ok)throw new Error('HTTP '+response.status+': '+body.slice(0,500));rawText=body;$('raw').textContent=body;const data=parseTracks(body);render(data,extractTitle(body));$('status').textContent=data.unique.length?'Extracción completada: '+data.unique.length+' canciones únicas.':'La página llegó, pero no se reconocieron canciones automáticamente.';$('status').className=data.unique.length?'ok':''}
-catch(e){$('raw').textContent='No se pudo completar la consulta.\n\nDetalle: '+(e&&e.message?e.message:String(e))+'\n\nNo se reprodujo ni descargó audio.';$('status').textContent='La consulta no pudo completarse.';$('raw').classList.remove('hidden')}
-finally{$('go').disabled=false}});
-$('copyList').addEventListener('click',async()=>{const txt=parsedTracks.map(t=>String(t.number).padStart(2,'0')+'. '+t.artist+' — '+t.title).join('\n');try{await navigator.clipboard.writeText(txt);$('status').textContent='Lista de canciones copiada.'}catch{$('status').textContent='No se pudo copiar automáticamente.'}});
-$('copyRaw').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(rawText);$('status').textContent='Texto original copiado.'}catch{$('status').textContent='No se pudo copiar automáticamente.'}});
-$('toggleRaw').addEventListener('click',()=>$('raw').classList.toggle('hidden'));
-</script></body></html>
+const $ = id => document.getElementById(id);
+let rawText = "";
+let parsedTracks = [];
+
+function validRovr(value) {
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" && u.hostname === "www.rovr.live" && /^\/(show|s)\//.test(u.pathname);
+  } catch { return false; }
+}
+function clean(value) {
+  return (value || "").replace(/\*\*/g, "").replace(/^\s*#+\s*/, "").replace(/\s+/g, " ").trim();
+}
+function isNoise(value) {
+  return !value ||
+    /^(STREAMED ON|TRACKLIST|MENU|RADIO|MOODS|SCHEDULE|CURATORS|ARCHIVE|SHOP|COMMUNITY RADIO|Message|Title|Artist|Label|Audio player controls|Story of a Love Song)/i.test(value) ||
+    /^(https?:\/\/|\[)/i.test(value);
+}
+function parseTracks(markdown) {
+  const lines = markdown.split(/\r?\n/).map(clean);
+  const found = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\d{1,3}$/.test(lines[i])) continue;
+    const number = Number(lines[i]);
+    if (number < 1 || number > 300) continue;
+    const title = lines[i + 1] || "";
+    const artistLine = lines[i + 2] || "";
+    if (!title || isNoise(title) || !/^by\s+/i.test(artistLine)) continue;
+    const artist = clean(artistLine.replace(/^by\s+/i, ""));
+    let label = "";
+    const candidate = lines[i + 3] || "";
+    if (candidate && !/^\d{1,3}$/.test(candidate) && !/^by\s+/i.test(candidate) && !isNoise(candidate) && !/^#{1,6}\s/.test(candidate)) label = candidate;
+    found.push({number, title, artist, label});
+  }
+  const unique = [];
+  const seen = new Set();
+  for (const track of found) {
+    const key = [track.number, track.title.toLocaleLowerCase(), track.artist.toLocaleLowerCase()].join("|");
+    if (!seen.has(key)) { seen.add(key); unique.push(track); }
+  }
+  return {found, unique};
+}
+function render(result, title) {
+  parsedTracks = result.unique;
+  $("showTitle").textContent = title;
+  $("count").textContent = result.unique.length;
+  $("found").textContent = result.found.length;
+  $("removed").textContent = result.found.length - result.unique.length;
+  $("tracks").replaceChildren();
+  for (const track of result.unique) {
+    const row = document.createElement("tr");
+    for (const [value, cls] of [[String(track.number).padStart(2,"0"),"num"],[track.title,""],[track.artist,""],[track.label,"label"]]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      if (cls) cell.className = cls;
+      row.appendChild(cell);
+    }
+    $("tracks").appendChild(row);
+  }
+  $("summary").classList.remove("hidden");
+  $("notes").textContent = result.unique.length ? "Revisá la lista antes de copiarla." : "No se reconocieron canciones automáticamente. Podés mostrar y copiar el texto original.";
+  $("copyList").disabled = !result.unique.length;
+  $("copyRaw").disabled = !rawText;
+  $("toggleRaw").disabled = !rawText;
+}
+$("go").addEventListener("click", async () => {
+  const target = $("url").value.trim();
+  if (!validRovr(target)) { $("status").textContent = "Pegá un enlace válido de www.rovr.live/show/ o /s/."; return; }
+  $("go").disabled = true;
+  $("status").textContent = "Consultando ROVR…";
+  $("summary").classList.add("hidden");
+  $("raw").classList.add("hidden");
+  $("raw").textContent = "Esperando respuesta…";
+  rawText = "";
+  parsedTracks = [];
+  try {
+    const response = await fetch("https://r.jina.ai/" + target, {headers: {"Accept":"text/plain"}});
+    const body = await response.text();
+    if (!response.ok) throw new Error("HTTP " + response.status + ": " + body.slice(0,400));
+    rawText = body;
+    $("raw").textContent = body;
+    const result = parseTracks(body);
+    const match = body.match(/Title:\s*([^\r\n]+)/i);
+    render(result, match ? clean(match[1]) : "Tracklist ROVR");
+    $("status").textContent = result.unique.length ? "Extracción completada: " + result.unique.length + " canciones únicas." : "Se recibió la página, pero no se detectaron canciones con el formato esperado.";
+    $("status").className = result.unique.length ? "ok" : "";
+  } catch (error) {
+    $("raw").textContent = "No se pudo completar la consulta.\n\nDetalle: " + (error.message || String(error)) + "\n\nNo se reprodujo ni descargó audio.";
+    $("status").textContent = "La consulta no pudo completarse.";
+    $("raw").classList.remove("hidden");
+  } finally { $("go").disabled = false; }
+});
+$("copyList").addEventListener("click", async () => {
+  const text = parsedTracks.map(t => String(t.number).padStart(2,"0") + ". " + t.artist + " — " + t.title).join("\n");
+  try { await navigator.clipboard.writeText(text); $("status").textContent = "Lista de canciones copiada."; }
+  catch { $("status").textContent = "No se pudo copiar automáticamente; podés seleccionar la tabla."; }
+});
+$("copyRaw").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(rawText); $("status").textContent = "Texto original copiado."; }
+  catch { $("status").textContent = "No se pudo copiar automáticamente."; }
+});
+$("toggleRaw").addEventListener("click", () => $("raw").classList.toggle("hidden"));
+</script>
+</body></html>
