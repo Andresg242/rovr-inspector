@@ -100,7 +100,6 @@ function parseTracks(markdown) {
     let titleIndex = -1;
     let artistIndex = -1;
 
-    // Buscar el título después del número, tolerando líneas de formato intermedias.
     for (let j = i + 1; j < Math.min(lines.length, i + 7); j++) {
       const candidate = lines[j];
       if (isTrackNumber(candidate)) break;
@@ -112,7 +111,6 @@ function parseTracks(markdown) {
     }
     if (!title) continue;
 
-    // El artista suele aparecer como "by Nombre del artista".
     for (let j = titleIndex + 1; j < Math.min(lines.length, titleIndex + 7); j++) {
       const candidate = lines[j];
       if (isTrackNumber(candidate)) break;
@@ -125,7 +123,6 @@ function parseTracks(markdown) {
     }
     if (!artist) continue;
 
-    // El sello, cuando existe, es la primera línea útil posterior al artista.
     if (artistIndex >= 0) {
       for (let j = artistIndex + 1; j < Math.min(lines.length, artistIndex + 4); j++) {
         const candidate = lines[j];
@@ -138,8 +135,6 @@ function parseTracks(markdown) {
     found.push({number, title, artist, label});
   }
 
-  // El documento de ROVR puede repetir el tracklist entero. Elimina solo
-  // repeticiones idénticas de número + título + artista, conservando el orden.
   const seen = new Set();
   return found.filter(track => {
     const key = `${track.number}|${track.title.toLowerCase()}|${track.artist.toLowerCase()}`;
@@ -164,48 +159,113 @@ async function copyText(text) {
   }
 }
 
+async function readWithJina(url) {
+  const response = await fetch("https://r.jina.ai/" + url, {
+    headers: {"Accept": "text/plain"}
+  });
+  if (!response.ok) {
+    throw new Error("El servicio de lectura respondió con HTTP " + response.status);
+  }
+  return await response.text();
+}
+
+function getCandidateUrls(inputUrl) {
+  const parsed = new URL(inputUrl);
+  if (parsed.hostname !== "www.rovr.live" || !/^\/(show|s)\//.test(parsed.pathname)) {
+    throw new Error("Pegá una URL válida de www.rovr.live que contenga /show/ o /s/.");
+  }
+
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  const type = parts[0];
+  const id = parts[1];
+  if (!id) throw new Error("No pude identificar el código del programa en el enlace.");
+
+  const showUrl = `https://www.rovr.live/show/${id}`;
+  const originalUrl = `https://www.rovr.live/${type}/${id}`;
+  return type === "s" ? [showUrl, originalUrl] : [showUrl];
+}
+
+function renderTracks(tracks) {
+  $("tracks").innerHTML = "";
+  for (const track of tracks) {
+    const tr = document.createElement("tr");
+    for (const value of [String(track.number).padStart(2,"0"), track.title, track.artist, track.label]) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    }
+    $("tracks").appendChild(tr);
+  }
+  $("summary").textContent = `Canciones reconocidas: ${tracks.length}`;
+  $("results").classList.remove("hidden");
+}
+
 $("run").addEventListener("click", async () => {
-  const url = $("url").value.trim();
-  const parsed = (() => { try { return new URL(url); } catch(e) { return null; } })();
-  if (!parsed || parsed.hostname !== "www.rovr.live" || !/^\/(show|s)\//.test(parsed.pathname)) {
-    $("status").textContent = "Pegá una URL válida de www.rovr.live que contenga /show/ o /s/.";
+  const inputUrl = $("url").value.trim();
+  let candidateUrls;
+  try {
+    candidateUrls = getCandidateUrls(inputUrl);
+  } catch (error) {
+    $("status").textContent = error.message;
     return;
   }
 
   $("run").disabled = true;
-  $("status").textContent = "Consultando ROVR…";
+  $("status").textContent = candidateUrls.length > 1
+    ? "Probando el enlace web del programa…"
+    : "Consultando ROVR…";
   $("results").classList.add("hidden");
   $("raw").value = "";
-  try {
-    const response = await fetch("https://r.jina.ai/" + url, {
-      headers: {"Accept": "text/plain"}
-    });
-    if (!response.ok) throw new Error("El servicio de lectura respondió con HTTP " + response.status);
-    const markdown = await response.text();
-    $("raw").value = markdown;
-    const tracks = parseTracks(markdown);
-    currentTracks = tracks;
+  currentTracks = [];
 
-    if (!tracks.length) {
-      $("status").textContent = "La página llegó, pero no se reconocieron las canciones. El texto original quedó abajo para revisar el formato.";
+  const attempts = [];
+  let successfulTracks = [];
+  let successfulMarkdown = "";
+
+  try {
+    for (let i = 0; i < candidateUrls.length; i++) {
+      const candidate = candidateUrls[i];
+      try {
+        const markdown = await readWithJina(candidate);
+        attempts.push(`--- Resultado del intento ${i + 1}: ${candidate} ---\n${markdown}`);
+        const tracks = parseTracks(markdown);
+
+        if (tracks.length) {
+          successfulTracks = tracks;
+          successfulMarkdown = markdown;
+          break;
+        }
+      } catch (error) {
+        attempts.push(`--- Falló el intento ${i + 1}: ${candidate} ---\n${error.message}`);
+      }
+
+      if (i + 1 < candidateUrls.length) {
+        $("status").textContent = "El primer enlace no entregó un tracklist reconocible. Probando el enlace original de la app…";
+      }
+    }
+
+    $("raw").value = attempts.join("\n\n");
+    currentTracks = successfulTracks;
+
+    if (!successfulTracks.length) {
+      $("status").textContent = candidateUrls.length > 1
+        ? "No se encontraron canciones con ninguno de los dos formatos. Dejé abajo las respuestas recibidas para revisar."
+        : "La página llegó, pero no se reconocieron las canciones. El texto original quedó abajo para revisar el formato.";
       return;
     }
 
-    $("tracks").innerHTML = "";
-    for (const track of tracks) {
-      const tr = document.createElement("tr");
-      for (const value of [String(track.number).padStart(2,"0"), track.title, track.artist, track.label]) {
-        const td = document.createElement("td");
-        td.textContent = value;
-        tr.appendChild(td);
-      }
-      $("tracks").appendChild(tr);
-    }
-    $("summary").textContent = `Canciones reconocidas: ${tracks.length}`;
-    $("results").classList.remove("hidden");
-    $("status").textContent = `Análisis terminado. Se reconocieron ${tracks.length} canciones.`;
+    renderTracks(successfulTracks);
+    const usedFallback = candidateUrls.length > 1 &&
+      attempts.length > 0 &&
+      attempts[0].startsWith("--- Resultado del intento 1") &&
+      !parseTracks(attempts[0]).length;
+
+    $("status").textContent = usedFallback
+      ? `Análisis terminado. Se reconocieron ${successfulTracks.length} canciones usando el enlace alternativo.`
+      : `Análisis terminado. Se reconocieron ${successfulTracks.length} canciones.`;
   } catch (error) {
-    $("status").textContent = "No se pudo consultar la página: " + error.message;
+    $("raw").value = attempts.join("\n\n");
+    $("status").textContent = "No se pudo completar la consulta: " + error.message;
   } finally {
     $("run").disabled = false;
   }
