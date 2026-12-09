@@ -28,7 +28,7 @@ th{color:var(--accent)}
 .success{background:rgba(30,215,96,.1);border:1px solid rgba(30,215,96,.4);padding:14px;border-radius:11px;overflow-wrap:anywhere}
 .success a{color:var(--accent);font-weight:700;display:inline-block;margin-top:9px;text-decoration:none}
 .warning{background:rgba(240,182,91,.1);border:1px solid rgba(240,182,91,.4);padding:12px;border-radius:10px;color:var(--warn);margin-bottom:12px}
-.error{color:var(--red);overflow-wrap:anywhere}
+.error{color:var(--red);overflow-wrap:anywhere;white-space:pre-wrap}
 .found{color:#80e5a3}.missing{color:var(--muted)}.pending{color:var(--warn)}
 #trackLog{padding-left:22px;font-size:14px;overflow-wrap:anywhere}
 textarea.raw{min-height:100px;font:12px/1.4 ui-monospace,monospace}
@@ -68,6 +68,13 @@ textarea.raw{min-height:100px;font:12px/1.4 ui-monospace,monospace}
     <div id="resultHeader"></div>
     <ul id="trackLog"></ul>
     <button id="newBtn" class="secondary">＋ Preparar otra playlist</button>
+  </section>
+
+  <section class="panel">
+    <strong>Diagnóstico de Spotify</strong>
+    <div class="small">Si Spotify rechaza la creación o la carga de canciones, acá aparecerá el detalle técnico completo, sin incluir credenciales.</div>
+    <button id="copySpotifyError" class="secondary">Copiar error completo</button>
+    <textarea id="spotifyErrorRaw" class="raw" readonly placeholder="Todavía no hay errores de Spotify."></textarea>
   </section>
 
   <section class="panel">
@@ -244,12 +251,22 @@ function escapeHtml(v) {
   return String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
 async function spotifyFetch(token,url,options={}) {
-  const res=await fetch(url,{method:options.method||"GET",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:options.body});
-  const txt=await res.text();let data={};try{data=txt?JSON.parse(txt):{};}catch(e){data={message:txt};}
+  const method=options.method||"GET";
+  const res=await fetch(url,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:options.body});
+  const txt=await res.text();let data={};try{data=txt?JSON.parse(txt):{};}catch(e){data={unparsed_response:txt};}
   if(!res.ok) {
     const msg=data?.error?.message||data?.error_description||data?.message||"Error de Spotify";
-    const err=new Error(`Spotify respondió HTTP ${res.status}: ${msg}`);
-    err.status=res.status;err.retryAfter=res.headers.get("Retry-After");throw err;
+    const details=[
+      `Spotify respondió HTTP ${res.status}: ${msg}`,
+      `Método: ${method}`,
+      `Endpoint: ${url}`,
+      `Respuesta completa: ${txt||"(vacía)"}`,
+      `Request-Id: ${res.headers.get("spotify-request-id")||res.headers.get("x-request-id")||"no informado"}`,
+      `Retry-After: ${res.headers.get("Retry-After")||"no informado"}`
+    ];
+    if(options.body) details.push(`Datos enviados: ${options.body}`);
+    const err=new Error(details.join("\n"));
+    err.status=res.status;err.retryAfter=res.headers.get("Retry-After");err.diagnostic=details.join("\n");throw err;
   }
   return data;
 }
@@ -308,6 +325,7 @@ $("createBtn").addEventListener("click",async()=>{
   if(!allTracks.length){$("status").textContent="Primero consultá uno o más programas.";return;}
   $("createBtn").disabled=true;$("resultCard").classList.remove("hidden");
   $("resultHeader").innerHTML="";$("trackLog").innerHTML="";
+  $("spotifyErrorRaw").value="";
   try {
     const cache=new Map(),uris=[];let missing=0,processed=0,pending=0,quota=false;
     for(let i=0;i<allTracks.length;i++) {
@@ -351,28 +369,7 @@ $("createBtn").addEventListener("click",async()=>{
     $("resultHeader").innerHTML=warning+`<div class="success">Playlist creada: <strong>${escapeHtml(playlistName)}</strong><br>Encontrados y agregados: <strong>${finalUris.length}</strong> de <strong>${allTracks.length}</strong> temas.<br>${missing?`No encontrados: <strong>${missing}</strong><br>`:""}<a href="${escapeHtml(playlist.url)}" target="_blank" rel="noopener noreferrer">Abrir playlist en Spotify →</a></div>`;
     $("status").textContent="¡Listo!";$("urls").value="";
   } catch(err) {
-    $("resultHeader").innerHTML='<div class="error">Error: '+escapeHtml(err.message||err)+'</div>';
-    $("status").textContent="La creación no pudo completarse.";
-  } finally {$("createBtn").disabled=false;}
-});
-$("newBtn").addEventListener("click",()=>{
-  $("urls").value="";programs=[];allTracks=[];$("tracks").innerHTML="";
-  $("results").classList.add("hidden");$("resultCard").classList.add("hidden");
-  $("resultHeader").innerHTML="";$("trackLog").innerHTML="";$("raw").value="";
-  $("status").textContent="Pegá los enlaces del próximo programa o recopilatorio.";
-  window.scrollTo({top:0,behavior:"smooth"});
-});
-$("copyList").addEventListener("click",async()=>{
-  const value=allTracks.map(t=>`${String(t.number).padStart(2,"0")}. ${t.title} — ${t.artist}${t.label?" — "+t.label:""}`).join("\n");
-  try{await navigator.clipboard.writeText(value);$("status").textContent="Lista copiada.";}
-  catch(e){$("status").textContent="No se pudo copiar automáticamente; seleccioná la lista manualmente.";}
-});
-$("copyRaw").addEventListener("click",async()=>{
-  try{await navigator.clipboard.writeText($("raw").value);$("status").textContent="Diagnóstico copiado.";}
-  catch(e){$("status").textContent="No se pudo copiar automáticamente.";}
-});
-handleOAuthCallback().catch(err=>{$("authStatus").textContent="Error de autenticación: "+err.message;}).finally(updateAuthUI);
-})();
-</script>
-</body>
-</html>
+    const diagnostic=err.diagnostic||err.message||String(err);
+    $("spotifyErrorRaw").value=diagnostic;
+    $("resultHeader").innerHTML='<div class="error">Error: '+escapeHtml(diagnostic)+'</div>';
+    $("status").textContent="La cr
